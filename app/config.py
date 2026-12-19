@@ -180,7 +180,7 @@ def load_settings(path: str | Path | None = None) -> AppSettings:
             nanovllm_max_model_len=max(1, int(model_payload.get("nanovllm_max_model_len", 2048))),
             nanovllm_gpu_memory_utilization=_bounded_float(
                 model_payload.get("nanovllm_gpu_memory_utilization", 0.85),
-                minimum=0.1,
+                minimum=0.01,
                 maximum=1.0,
             ),
             nanovllm_inference_timesteps=max(1, int(model_payload.get("nanovllm_inference_timesteps", 10))),

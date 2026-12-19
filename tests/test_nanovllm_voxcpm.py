@@ -262,6 +262,36 @@ class NanoVLLMVoxCPMTests(unittest.TestCase):
         self.assertEqual(result.metadata["reference_duration_ms"], 2000)
         self.assertEqual(_wav_duration_ms(server.encoded_wav or b""), 2000)
 
+    def test_prompt_text_reference_audio_longer_than_the_limit_is_refused(self) -> None:
+        server = FakeNanoServer()
+        runtime = NanoVLLMVoxCPMTTSRuntime(
+            model_name="nanovllm_voxcpm",
+            model_settings=ModelSettings(backend="nanovllm_voxcpm"),
+        )
+        runtime._start_loop()
+        runtime._server = server
+        runtime._model_info = {"sample_rate": 16000}
+        self.addCleanup(runtime.close)
+
+        def request(seconds: float) -> ResponseRequest:
+            return ResponseRequest(
+                model="nanovllm_voxcpm",
+                input="Hallo wereld",
+                language="Dutch",
+                voice=VoiceSpec(
+                    reference_audio=ReferenceAudio(
+                        mime_type="audio/wav",
+                        data=_silent_wav(seconds=seconds),
+                        prompt_text="Ik lees dit korte bericht met een rustige stem.",
+                    ),
+                ),
+            )
+
+        self.assertEqual(runtime.synthesize(request(15.0)).metadata["reference_duration_ms"], 15000)
+        with self.assertRaisesRegex(ValueError, "at most 15 s; got 15.1 s"):
+            runtime.synthesize(request(15.1))
+        self.assertEqual(len(server.encoded_wavs), 1)
+
     def test_prompt_only_mode_drops_ref_audio_latents(self) -> None:
         server = FakeNanoServer()
         runtime = NanoVLLMVoxCPMTTSRuntime(
