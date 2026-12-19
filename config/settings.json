@@ -34,7 +34,7 @@
       "kokoro": {
         "backend": "kokoro",
         "model_path": "/home/gunnar/models/kokoro",
-        "enabled": true,
+        "enabled": false,
         "target_inflight": 1,
         "kokoro_speed": 1.0,
         "kokoro_warmup_enabled": true,
