@@ -332,6 +332,19 @@ case at `0.35` produced proportionally longer audio; its generation
 real-time-factor is effectively the same. Keep `0.10` unless future concurrency
 or long-context tests show cache pressure.
 
+Correction (2026-12-19): the floor at `0.10` and `0.08` was tts-pool's own
+clamp (`minimum=0.1` in `app/config.py`), not NanoVLLM's; the clamp is now
+`0.01`. With `seqs=4`, `target=4`, `batched_tokens=2048` and `model_len=2048`
+the warmup peak is about 7.35 GB: `0.075` fails the `num_kvcache_blocks > 0`
+assert and `0.0756` loads. `0.08` leaves about 50 KV blocks of 256 tokens, where
+four streams of 2048 tokens need 32: 8,400 MiB after load, 8,482 MiB after short
+and long requests, four 35 s outputs at once in 4.2 s.
+
+A reference with `prompt_text` is not clipped, and its VAE encode runs outside
+the warmup, so the allocator keeps its peak: +384 MiB for 10 s, +380 MiB more
+for 15 s; 82 s ran out of GPU memory. Such references are now refused above
+15 s, which bounds the engine at 9,246 MiB after use.
+
 ## NanoVLLM Warmup
 
 NanoVLLM-VoxCPM does not expose an `optimize=True` equivalent like the official

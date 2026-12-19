@@ -31,6 +31,10 @@ from .voxcpm2 import _write_warmup_reference_wav
 
 
 LOGGER = logging.getLogger("tts_pool.engine.nanovllm_voxcpm")
+# A reference with prompt_text is never clipped, since its transcript must match it. Its VAE
+# encode runs outside the engine's warmup and the CUDA allocator keeps the peak: about 0.4 GB
+# for 10 s and 1.2 GB for 20 s, and 82 s ran out of GPU memory (measured 2026-12-19).
+PROMPT_REFERENCE_MAX_DURATION_S = 15.0
 DEFAULT_WARMUP_CASES = (
     NanoVLLMWarmupCase(
         name="short_no_ref",
@@ -365,6 +369,11 @@ class NanoVLLMVoxCPMTTSRuntime:
                 "reference_source_duration_ms": original_duration_ms,
             }
             prompt_text = _prompt_text_for_request(request)
+            if prompt_text and original_duration_ms > int(PROMPT_REFERENCE_MAX_DURATION_S * 1000):
+                raise ValueError(
+                    "voice.reference_audio with prompt_text may last at most "
+                    f"{PROMPT_REFERENCE_MAX_DURATION_S:g} s; got {original_duration_ms / 1000:.1f} s"
+                )
             skipped_clip_for_prompt_text = bool(prompt_text) and original_duration_ms > int(max_duration_s * 1000)
             if original_duration_ms <= int(max_duration_s * 1000) or prompt_text:
                 metadata["reference_clipped"] = False

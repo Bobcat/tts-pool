@@ -295,6 +295,18 @@ class ConfigTests(unittest.TestCase):
         self.assertTrue(model_settings.kokoro_warmup_enabled)
         self.assertEqual(model_settings.kokoro_warmup_languages, ("English", "Chinese"))
 
+    def test_nanovllm_gpu_memory_utilization_floor_is_one_percent(self) -> None:
+        for configured, expected in ((0.05, 0.05), (0.001, 0.01)):
+            with tempfile.TemporaryDirectory() as tmpdir:
+                settings_path = Path(tmpdir) / "settings.json"
+                settings_path.write_text(
+                    '{"engine": {"models": {"nanovllm_voxcpm": {"backend": "nanovllm_voxcpm", '
+                    f'"nanovllm_gpu_memory_utilization": {configured}}}}}}}}}',
+                    encoding="utf-8",
+                )
+                settings = load_settings(settings_path)
+            self.assertEqual(settings.engine.models["nanovllm_voxcpm"].nanovllm_gpu_memory_utilization, expected)
+
     def test_nanovllm_model_settings_are_loaded(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             settings_path = Path(tmpdir) / "settings.json"
